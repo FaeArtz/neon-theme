@@ -1,6 +1,6 @@
 # neon-theme
 
-A retro neon theme for rEFInd, made for the GTA VI sunset wallpaper.
+A retro neon theme for rEFInd and Plymouth, made for the GTA VI sunset wallpaper.
 OS icons in sunset colours with palms inside, a glowing pink frame as the
 selector, neon key hints and your hostname on top.
 
@@ -13,8 +13,10 @@ selector, neon key hints and your hostname on top.
 - 60+ distro icons from [RONBM](https://github.com/gutlessCGH/RONBM), restyled: a fill from
   blue violet through magenta to orange, palm silhouettes inside, dark contour, pink rim
 - `--icons sun` for the older look, striped retro suns with the logo cut out
-- glowing pink frame as the selector, with a bit of tinted glass behind the icon
-- neon tool icons (shut down, reboot, firmware, about...)
+- a neon tube frame as the selector, pink running into violet, with a soft shimmer behind the icon
+- the tool icons (shut down, reboot, firmware...) as thin neon outlines
+- a matching Plymouth splash: the wallpaper dimmed, a glowing striped sun that pulses
+  and a neon progress bar, neon dots for the disk password
 - your hostname top left, key hints bottom left
 - OS and tool icons from [RONBM](https://github.com/gutlessCGH/RONBM) by gutlessCGH, MIT
   (`src/ronbm/LICENSE-RONBM`), recoloured and restyled by `src/restyle.py`
@@ -34,12 +36,18 @@ works too, pink and violet ones fit best.
 
 ![without the logo](docs/preview-nologo.jpg)
 
+## Plymouth
+
+![plymouth](docs/preview-plymouth.jpg)
+
 ## Install
 
 Needs python3 with pillow.
 
 ```sh
-sudo ./install.sh                       # draws it for your screen + hostname
+sudo ./install.sh                       # rEFInd, drawn for your screen + hostname
+sudo ./install.sh plymouth              # the splash, then rebuild the initramfs (Arch: sudo mkinitcpio -P)
+sudo ./install.sh all                   # both
 sudo ./install.sh --hide-logo           # without the logo in the corner
 sudo ./install.sh --uki-icon arch       # sun icon next to your UKIs in EFI/Linux
 sudo ./install.sh --wallpaper ~/Pictures/sunset.jpg --size 1920x1080
@@ -47,6 +55,9 @@ sudo ./install.sh --wallpaper ~/Pictures/sunset.jpg --size 1920x1080
 
 The installer backs up `refind.conf` to `refind.conf.bak-neon-theme` and
 comments out other theme includes, since only one theme can be active.
+The plymouth part tells you which splash was set before, so you can go back
+with `sudo plymouth-set-default-theme <old>`. Plymouth needs `splash` on the
+kernel command line and the plymouth hook in your initramfs.
 
 `--uki-icon` is there because rEFInd gives anything in `EFI/Linux` a Tux,
 it goes by the folder name. An icon right next to the loader wins over that.
@@ -56,8 +67,9 @@ If one is already there it gets kept as `<name>.png.bak-neon-theme`.
 
 ```sh
 python src/gen.py                       # 2560x1440 into build/logo
-python src/gen.py 1920 1080 --hide-logo # into build/nologo
+python src/gen.py 1920 1080 --hide-logo # into build/nologo (+ build/nologo-plymouth)
 test/qemu-shot.sh build/logo shot.png   # boots it in QEMU/OVMF and takes a screenshot
+python test/plymouth-mock.py build/logo-plymouth splash.png 0.6   # splash mockup at 60%
 ```
 
 The test needs qemu, edk2-ovmf, refind and socat. Useful env vars:

@@ -79,6 +79,53 @@ def palm_layer(size, box, seed):
     return m.resize(size, Image.LANCZOS)
 
 
+def outline(src, size):
+    """Light version for the small tool icons: only the edges of the shape
+    as a neon line, pink at the top running into orange, with a faint fill."""
+    src = src.convert("RGBA")
+    inner = int(size * 0.84)
+    canvas = Image.new("RGBA", (size, size), (0, 0, 0, 0))
+    canvas.paste(src.resize((inner, inner), Image.LANCZOS), ((size - inner) // 2, (size - inner) // 2))
+    alpha = canvas.split()[3]
+    # RONBM draws the symbol inside the tool icons as darker grey on a lighter
+    # tile, not as holes. Only the light parts count as the shape here.
+    # The cut sits halfway between the darkest and lightest grey of the opaque
+    # part, so a one-grey icon keeps its whole shape.
+    lum = canvas.convert("RGB").convert("L")
+    solid = alpha.point(lambda v: 255 if v > 200 else 0)
+    vals = [v for v, a in zip(lum.getdata(), solid.getdata()) if a]
+    if vals:
+        lo, hi = min(vals), max(vals)
+        if hi - lo > 24:
+            cut = (lo + hi) / 2
+            light = lum.point(lambda v: 255 if v > cut else 0).filter(ImageFilter.MaxFilter(3))
+            alpha = ImageChops.multiply(alpha, light)
+    box = alpha.getbbox()
+    if not box:
+        return canvas
+    # work at 4x so the line comes out smooth
+    big = alpha.resize((size * 4, size * 4), Image.LANCZOS).point(lambda v: 255 if v > 110 else 0)
+    w = max(3, (size * 4 // 34) | 1)
+    edge = ImageChops.subtract(big, big.filter(ImageFilter.MinFilter(w)))
+    edge = edge.filter(ImageFilter.GaussianBlur(1.2)).resize((size, size), Image.LANCZOS)
+    edge = edge.point(lambda v: min(255, int(v * 1.6)))
+
+    out = Image.new("RGBA", (size, size), (0, 0, 0, 0))
+    glow = Image.new("RGBA", (size, size), (255, 92, 176, 0))
+    glow.putalpha(edge.filter(ImageFilter.GaussianBlur(size / 22)).point(lambda v: min(255, int(v * 1.5))))
+    out.alpha_composite(glow)
+    haze = gradient((size, size), FILL, box[1], box[3]).convert("RGBA")
+    haze.putalpha(alpha.point(lambda v: int(v * 0.16)))
+    out.alpha_composite(haze)
+    line = gradient((size, size), RIM, box[1], box[3]).convert("RGBA")
+    line.putalpha(edge)
+    out.alpha_composite(line)
+    core = Image.new("RGBA", (size, size), (255, 236, 248, 0))
+    core.putalpha(edge.point(lambda v: max(0, v - 150) * 2))
+    out.alpha_composite(core)
+    return out
+
+
 def restyle(src, size, palms=True, seed=0):
     """src: an RONBM icon (RGBA), returns the restyled icon at size x size."""
     src = src.convert("RGBA")

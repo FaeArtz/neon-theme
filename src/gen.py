@@ -235,27 +235,45 @@ def make_background(wallpaper, hostname, hide_logo):
 
 # ------------------------------------------------------------------ selection
 def make_selection(size, radius, name, line):
-    m4 = Image.new("L", (size * 4, size * 4), 0)
-    d = ImageDraw.Draw(m4)
-    inset = int(size * 4 * 0.10)
+    """Neon tube frame: a bright line that runs from pink at the top to violet
+    at the bottom, a thin second tube inside it, glow around both and a light
+    pink-violet shimmer behind the icon instead of dark glass."""
     s4 = size * 4
-    d.rounded_rectangle([inset, inset, s4 - inset, s4 - inset], radius=radius * 4, outline=255, width=line * 4)
-    mask = m4.resize((size, size), Image.LANCZOS)
+    inset = int(s4 * 0.10)
 
-    # tinted glass inside so the icon pops off busy parts of the picture
-    fill4 = Image.new("L", (s4, s4), 0)
-    ImageDraw.Draw(fill4).rounded_rectangle([inset, inset, s4 - inset, s4 - inset], radius=radius * 4, fill=110)
-    fill = Image.new("RGBA", (size, size), NIGHT + (0,))
-    fill.putalpha(fill4.resize((size, size), Image.LANCZOS))
+    def frame(off, width):
+        m = Image.new("L", (s4, s4), 0)
+        ImageDraw.Draw(m).rounded_rectangle([inset + off, inset + off, s4 - inset - off, s4 - inset - off],
+                                            radius=max(4, radius * 4 - off), outline=255, width=width)
+        return m.resize((size, size), Image.LANCZOS)
 
+    outer = frame(0, line * 4)
+    inner = frame(line * 4 + line * 6, max(4, line * 2))
+
+    shim4 = Image.new("L", (s4, s4), 0)
+    ImageDraw.Draw(shim4).rounded_rectangle([inset, inset, s4 - inset, s4 - inset], radius=radius * 4, fill=255)
+    shim_mask = shim4.resize((size, size), Image.LANCZOS)
+    shimmer = vgradient((size, size), [(0, (255, 120, 200)), (1, (150, 90, 255))]).convert("RGBA")
+    fade = Image.linear_gradient("L").resize((size, size)).point(lambda v: 40 + v // 6)
+    shimmer.putalpha(ImageChops.multiply(shim_mask, fade))
+
+    tint = vgradient((size, size), [(0, PINK), (1, VIOLET)]).convert("RGBA")
     out = Image.new("RGBA", (size, size), (0, 0, 0, 0))
-    out.alpha_composite(fill)
-    out.alpha_composite(neon(mask, PINK, radius=max(2, line)))
-    # a violet haze that gets stronger towards the bottom edge
-    g = glow(mask, VIOLET, line * 1.2, 1.0)
-    vmask = Image.linear_gradient("L").resize((size, size))
-    g.putalpha(ImageChops.multiply(g.split()[3], vmask))
-    out.alpha_composite(g)
+    out.alpha_composite(shimmer)
+    both = ImageChops.lighter(outer, inner)
+    for r, k in ((line * 3.0, 1.3), (line * 1.1, 1.7)):
+        g = tint.copy()
+        g.putalpha(both.filter(ImageFilter.GaussianBlur(r)).point(lambda v, k=k: min(255, int(v * k))))
+        out.alpha_composite(g)
+    tube = tint.copy()
+    tube.putalpha(outer)
+    out.alpha_composite(tube)
+    thin = tint.copy()
+    thin.putalpha(inner.point(lambda v: int(v * 0.75)))
+    out.alpha_composite(thin)
+    core = Image.new("RGBA", (size, size), CORE + (0,))
+    core.putalpha(outer.filter(ImageFilter.MinFilter(3)).point(lambda v: int(v * 0.8)))
+    out.alpha_composite(core)
     out.save(os.path.join(OUT, name))
 
 
@@ -344,9 +362,9 @@ def make_ronbm_icons(out, big, small):
         if f.startswith("os_"):
             img = restyle.restyle(src, big, palms=True, seed=i)
         elif f.startswith("arrow_"):
-            img = restyle.restyle(src, S(64), palms=False)
+            img = restyle.outline(src, S(64))
         else:
-            img = restyle.restyle(src, small, palms=False)
+            img = restyle.outline(src, small)
         img.save(os.path.join(out, f))
 
 
@@ -440,6 +458,228 @@ resolution max
     print("theme.conf ok")
 
 
+# ------------------------------------------------------------------ plymouth
+PLY_SUN_Y = 0.42
+PLY_BAR_Y = 0.63
+PLY_LABEL_Y = 0.70
+
+
+def big_sun(size):
+    """The splash sun: striped disc with a sunset fill, and its glow apart
+    so the script can let the glow pulse."""
+    s4 = size * 4
+    m = Image.new("L", (s4, s4), 0)
+    d = ImageDraw.Draw(m)
+    d.ellipse([0, 0, s4 - 1, s4 - 1], fill=255)
+    for i in range(6):
+        y = s4 * (0.50 + i * 0.085)
+        d.rectangle([0, y, s4, y + s4 * (0.012 + 0.008 * i)], fill=0)
+    m = m.resize((size, size), Image.LANCZOS)
+    disc = vgradient((size, size), [(0, PEACH), (0.5, PINK), (1, VIOLET)]).convert("RGBA")
+    disc.putalpha(m)
+    pad = int(size * 0.9)  # room for the wide glow, or its edge shows as a box
+    full = (size + 2 * pad, size + 2 * pad)
+    big = Image.new("L", full, 0)
+    big.paste(m, (pad, pad))
+    glow_img = Image.new("RGBA", full, (0, 0, 0, 0))
+    glow_img.alpha_composite(glow(big, PINK, size / 9, 1.3))
+    glow_img.alpha_composite(glow(big, VIOLET, size / 5, 1.0))
+    sun = Image.new("RGBA", full, (0, 0, 0, 0))
+    sun.alpha_composite(disc, (pad, pad))
+    return sun, glow_img
+
+
+def make_plymouth(wallpaper, hostname, hide_logo, out):
+    os.makedirs(out, exist_ok=True)
+    for old in os.listdir(out):
+        os.remove(os.path.join(out, old))
+
+    # the wallpaper, darker, so the sun and the bar stand out
+    bg = load_wallpaper(wallpaper, hide_logo)
+    dim = Image.new("RGBA", (W, H), NIGHT + (150,))
+    bg.alpha_composite(dim)
+    bg.convert("RGB").save(os.path.join(out, "bg.png"))
+
+    sun, sun_glow = big_sun(S(300))
+    sun.save(os.path.join(out, "sun.png"))
+    sun_glow.save(os.path.join(out, "sun-glow.png"))
+
+    # progress bar: neon frame, the fill gets stretched by the script
+    bw, bh = S(640), S(26)
+    pad = S(18)
+    m = Image.new("L", ((bw + 2 * pad) * 4, (bh + 2 * pad) * 4), 0)
+    ImageDraw.Draw(m).rounded_rectangle([pad * 4, pad * 4, (pad + bw) * 4, (pad + bh) * 4],
+                                        radius=bh * 2, outline=255, width=S(3) * 4)
+    m = m.resize((bw + 2 * pad, bh + 2 * pad), Image.LANCZOS)
+    neon(m, PINK, radius=S(3)).save(os.path.join(out, "bar-frame.png"))
+    fill_h = bh - S(12)
+    fill = Image.new("RGBA", (S(640) - S(12), fill_h))
+    row = vgradient((1, fill.width), [(0, PINK), (1, PEACH)]).rotate(90, expand=True).resize(fill.size)
+    fill = row.convert("RGBA")
+    rm = Image.new("L", (fill.width * 4, fill_h * 4), 0)
+    ImageDraw.Draw(rm).rounded_rectangle([0, 0, fill.width * 4 - 1, fill_h * 4 - 1], radius=fill_h * 2, fill=255)
+    fill.putalpha(rm.resize(fill.size, Image.LANCZOS))
+    fill.save(os.path.join(out, "bar-fill.png"))
+
+    neon_text(hostname.lower(), S(40), PINK).save(os.path.join(out, "label.png"))
+    dot = Image.new("L", (S(40), S(40)), 0)
+    ImageDraw.Draw(dot).ellipse([S(13), S(13), S(27), S(27)], fill=255)
+    neon(dot, PINK).save(os.path.join(out, "dot.png"))
+
+    write_plymouth_script(out, bw, pad)
+    with open(os.path.join(out, f"{NAME}.plymouth"), "w") as fh:
+        fh.write(f"""[Plymouth Theme]
+Name={NAME}
+Description=Neon sunset splash: a glowing striped sun and a neon progress bar
+ModuleName=script
+
+[script]
+ImageDir=/usr/share/plymouth/themes/{NAME}
+ScriptFile=/usr/share/plymouth/themes/{NAME}/{NAME}.script
+""")
+    print(f"plymouth ok ({out})")
+
+
+def write_plymouth_script(out, bar_w, bar_pad):
+    tx = [c / 255 for c in CORE]
+    nt = [c / 255 for c in NIGHT]
+    script = f"""// {NAME} plymouth theme, generated by src/gen.py
+// boot: the sun glows and pulses, the neon bar fills up with the progress.
+// shutdown/reboot: only the sun.
+
+GEN_H = {H};
+sw = Window.GetWidth();
+sh = Window.GetHeight();
+f = sh / GEN_H;
+
+fun scaled(path) {{
+    img = Image(path);
+    return img.Scale(img.GetWidth() * f, img.GetHeight() * f);
+}}
+
+fun place(sprite, img, fx, fy) {{
+    sprite.SetX(sw * fx - img.GetWidth() / 2);
+    sprite.SetY(sh * fy - img.GetHeight() / 2);
+}}
+
+Window.SetBackgroundTopColor({nt[0]:.3f}, {nt[1]:.3f}, {nt[2]:.3f});
+Window.SetBackgroundBottomColor({nt[0]:.3f}, {nt[1]:.3f}, {nt[2]:.3f});
+
+// ---- wallpaper, scaled to cover the screen
+bg_src = Image("bg.png");
+k = sw / bg_src.GetWidth();
+if (sh / bg_src.GetHeight() > k) k = sh / bg_src.GetHeight();
+bg_img = bg_src.Scale(bg_src.GetWidth() * k, bg_src.GetHeight() * k);
+bg = Sprite(bg_img);
+bg.SetX((sw - bg_img.GetWidth()) / 2);
+bg.SetY((sh - bg_img.GetHeight()) / 2);
+bg.SetZ(-100);
+
+// ---- sun and its pulsing glow
+glow_img = scaled("sun-glow.png");
+sun_glow = Sprite(glow_img);
+place(sun_glow, glow_img, 0.5, {PLY_SUN_Y});
+sun_glow.SetZ(5);
+sun_img = scaled("sun.png");
+sun = Sprite(sun_img);
+place(sun, sun_img, 0.5, {PLY_SUN_Y});
+sun.SetZ(10);
+
+// ---- progress bar
+frame_img = scaled("bar-frame.png");
+frame = Sprite(frame_img);
+place(frame, frame_img, 0.5, {PLY_BAR_Y});
+frame.SetZ(10);
+fill_src = Image("bar-fill.png");
+fill_h = fill_src.GetHeight() * f;
+fill_max = fill_src.GetWidth() * f;
+fill = Sprite();
+fill.SetZ(11);
+fill_x = sw / 2 - fill_max / 2;
+fill_y = sh * {PLY_BAR_Y} - fill_h / 2;
+
+// ---- hostname
+label_img = scaled("label.png");
+label = Sprite(label_img);
+place(label, label_img, 0.5, {PLY_LABEL_Y});
+label.SetZ(10);
+
+mode = Plymouth.GetMode();
+booting = (mode == "boot" || mode == "resume");
+if (!booting) {{
+    frame.SetOpacity(0);
+}}
+
+target = 0;
+shown = 0;
+t = 0;
+
+fun progress_cb(duration, progress) {{
+    target = progress;
+}}
+Plymouth.SetBootProgressFunction(progress_cb);
+
+fun refresh_cb() {{
+    t++;
+    // one slow pulse about every 3 seconds at 50 fps
+    sun_glow.SetOpacity(0.55 + 0.45 * Math.Sin(t / 25));
+    if (booting) {{
+        shown = shown + (target - shown) * 0.05;
+        len = fill_max * shown;
+        if (len < fill_h) len = fill_h;
+        fill.SetImage(fill_src.Scale(len, fill_h));
+        fill.SetX(fill_x);
+        fill.SetY(fill_y);
+    }}
+}}
+Plymouth.SetRefreshFunction(refresh_cb);
+
+// ---- password prompt (encrypted disks): neon dots as bullets
+dot_img = scaled("dot.png");
+prompt = Sprite();
+prompt.SetZ(20);
+nbullets = 0;
+
+fun display_password_cb(text, bullets) {{
+    pimg = Image.Text(text, {tx[0]:.3f}, {tx[1]:.3f}, {tx[2]:.3f});
+    prompt.SetImage(pimg);
+    place(prompt, pimg, 0.5, {PLY_LABEL_Y + 0.05});
+    prompt.SetOpacity(1);
+    step = dot_img.GetWidth() * 0.9;
+    x0 = sw / 2 - bullets * step / 2;
+    if (bullets > nbullets) nbullets = bullets;
+    for (i = 0; i < nbullets; i++) {{
+        if (!bullet[i]) {{
+            bullet[i] = Sprite(dot_img);
+            bullet[i].SetZ(20);
+        }}
+        bullet[i].SetX(x0 + i * step);
+        bullet[i].SetY(sh * {PLY_LABEL_Y + 0.10} - dot_img.GetHeight() / 2);
+        if (i < bullets) bullet[i].SetOpacity(1);
+        else bullet[i].SetOpacity(0);
+    }}
+}}
+Plymouth.SetDisplayPasswordFunction(display_password_cb);
+
+fun display_normal_cb() {{
+    prompt.SetOpacity(0);
+    for (i = 0; i < nbullets; i++) bullet[i].SetOpacity(0);
+}}
+Plymouth.SetDisplayNormalFunction(display_normal_cb);
+
+message = Sprite();
+message.SetZ(20);
+fun message_cb(text) {{
+    mimg = Image.Text(text, {tx[0]:.3f}, {tx[1]:.3f}, {tx[2]:.3f});
+    message.SetImage(mimg);
+    place(message, mimg, 0.5, 0.93);
+}}
+Plymouth.SetMessageFunction(message_cb);
+"""
+    with open(os.path.join(out, f"{NAME}.script"), "w") as fh:
+        fh.write(script)
+
+
 def find_wallpaper(arg):
     if arg:
         p = os.path.expanduser(arg)
@@ -464,6 +704,9 @@ def main():
     ap.add_argument("--hide-logo", action="store_true", help="zoom in 10%% so the bottom right corner falls off")
     ap.add_argument("--hostname", default=socket.gethostname())
     ap.add_argument("--out", default=None, help="default: build/<logo|nologo>")
+    ap.add_argument("--plymouth", default=None, metavar="DIR",
+                    help="also write the plymouth splash here (default: build/<logo|nologo>-plymouth)")
+    ap.add_argument("--no-plymouth", action="store_true")
     args = ap.parse_args()
 
     W = args.width
@@ -482,6 +725,8 @@ def main():
     print("selection_*.png ok")
     make_icons(big, small, args.icons)
     write_theme_conf(big, small, make_font(S(28)))
+    if not args.no_plymouth:
+        make_plymouth(wp, args.hostname, args.hide_logo, args.plymouth or OUT.rstrip("/") + "-plymouth")
 
 
 if __name__ == "__main__":

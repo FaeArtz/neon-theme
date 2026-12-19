@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
-# Installs neon-theme into rEFInd.
-#   sudo ./install.sh [--wallpaper FILE] [--size WxH] [--hide-logo] [--uki-icon OS] [refind-dir]
+# Installs neon-theme.
+#   sudo ./install.sh [refind|plymouth|all] [--wallpaper FILE] [--size WxH] [--hide-logo]
+#                     [--uki-icon OS] [refind-dir]
+#   refind (default) the boot menu, plymouth the splash after it, all both.
 #
 # The theme gets drawn fresh for your screen and hostname, so this needs
 # python3 with pillow and a wallpaper (wallpaper.jpg in this folder, or --wallpaper).
@@ -12,6 +14,8 @@ set -euo pipefail
 SRC="$(cd "$(dirname "$0")" && pwd)"
 NAME=neon-theme
 
+PART=refind
+case "${1:-}" in refind|plymouth|all) PART="$1"; shift ;; esac
 SIZE=""; REFIND=""; WALL=""; HIDE=(); UKI=""
 while [[ $# -gt 0 ]]; do
     case "$1" in
@@ -24,16 +28,6 @@ while [[ $# -gt 0 ]]; do
         *)  REFIND="$1"; shift ;;
     esac
 done
-
-if [[ -z "$REFIND" ]]; then
-    for c in /boot/EFI/refind /boot/efi/EFI/refind /efi/EFI/refind; do
-        if [[ -f "$c/refind.conf" ]]; then REFIND="$c"; break; fi
-    done
-fi
-if [[ -z "$REFIND" || ! -f "$REFIND/refind.conf" ]]; then
-    echo "could not find rEFInd, pass its directory: sudo ./install.sh /boot/EFI/refind" >&2
-    exit 1
-fi
 
 if [[ -z "$SIZE" ]]; then
     for c in /sys/class/drm/card*-*; do
@@ -49,46 +43,86 @@ TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT
 WARGS=()
 [[ -n "$WALL" ]] && WARGS=(--wallpaper "$WALL")
-python3 -I "$SRC/src/gen.py" "${SIZE%x*}" "${SIZE#*x}" --hostname "$HOST" --out "$TMP" \
-    "${WARGS[@]}" "${HIDE[@]}" >/dev/null
+python3 -I "$SRC/src/gen.py" "${SIZE%x*}" "${SIZE#*x}" --hostname "$HOST" --out "$TMP/refind" \
+    --plymouth "$TMP/plymouth" "${WARGS[@]}" "${HIDE[@]}" >/dev/null
 echo "drew the theme for $SIZE, hostname $HOST"
 
-if [[ -n "$UKI" && ! -f "$TMP/icons/os_$UKI.png" ]]; then
-    echo "no icon os_$UKI.png, have: $(cd "$TMP/icons" && ls os_*.png | sed 's/os_//; s/\.png//' | xargs)" >&2
+if [[ -n "$UKI" && ! -f "$TMP/refind/icons/os_$UKI.png" ]]; then
+    echo "no icon os_$UKI.png, have: $(cd "$TMP/refind/icons" && ls os_*.png | sed 's/os_//; s/\.png//' | xargs)" >&2
     exit 1
 fi
 
-sync
-cp "$REFIND/refind.conf" "$REFIND/refind.conf.bak-$NAME"
-echo "backup: $REFIND/refind.conf.bak-$NAME"
+install_refind() {
+    if [[ -z "$REFIND" ]]; then
+        for c in /boot/EFI/refind /boot/efi/EFI/refind /efi/EFI/refind; do
+            if [[ -f "$c/refind.conf" ]]; then REFIND="$c"; break; fi
+        done
+    fi
+    if [[ -z "$REFIND" || ! -f "$REFIND/refind.conf" ]]; then
+        echo "could not find rEFInd, pass its directory: sudo ./install.sh /boot/EFI/refind" >&2
+        exit 1
+    fi
 
-DST="$REFIND/themes/$NAME"
-rm -rf "$DST"
-mkdir -p "$DST"
-cp -r "$TMP/." "$DST/"
-cp "$SRC/LICENSE" "$SRC/src/ronbm/LICENSE-RONBM" "$SRC/src/fonts/OFL-Audiowide.txt" "$SRC/src/fonts/OFL-neon-glyphs.txt" "$DST/"
+    sync
+    cp "$REFIND/refind.conf" "$REFIND/refind.conf.bak-$NAME"
+    echo "backup: $REFIND/refind.conf.bak-$NAME"
 
-# only one theme can be active, comment out the other theme includes
-sed -i -E "/themes\/$NAME\//! s|^(\s*include\s+themes/)|# \1|" "$REFIND/refind.conf"
-if grep -qE "^\s*include\s+themes/$NAME/theme.conf" "$REFIND/refind.conf"; then
-    echo "refind.conf already includes $NAME"
-elif grep -qE "^\s*#\s*include\s+themes/$NAME/theme.conf" "$REFIND/refind.conf"; then
-    sed -i -E "s|^\s*#\s*(include\s+themes/$NAME/theme.conf)|\1|" "$REFIND/refind.conf"
-    echo "re-enabled the $NAME include in refind.conf"
-else
-    printf '\ninclude themes/%s/theme.conf\n' "$NAME" >> "$REFIND/refind.conf"
-    echo "added 'include themes/$NAME/theme.conf' to refind.conf"
-fi
+    DST="$REFIND/themes/$NAME"
+    rm -rf "$DST"
+    mkdir -p "$DST"
+    cp -r "$TMP/refind/." "$DST/"
+    cp "$SRC/LICENSE" "$SRC/src/ronbm/LICENSE-RONBM" "$SRC/src/fonts/OFL-Audiowide.txt" "$SRC/src/fonts/OFL-neon-glyphs.txt" "$DST/"
 
-if [[ -n "$UKI" ]]; then
-    ESP="$(dirname "$(dirname "$REFIND")")"
-    shopt -s nullglob
-    for efi in "$ESP"/EFI/Linux/*.efi; do
-        png="${efi%.efi}.png"
-        if [[ -f "$png" && ! -f "$png.bak-$NAME" ]]; then cp "$png" "$png.bak-$NAME"; fi
-        cp "$DST/icons/os_$UKI.png" "$png"
-        echo "icon for $(basename "$efi"): os_$UKI"
-    done
-fi
-sync
-echo "installed to $DST"
+    # only one theme can be active, comment out the other theme includes
+    sed -i -E "/themes\/$NAME\//! s|^(\s*include\s+themes/)|# \1|" "$REFIND/refind.conf"
+    if grep -qE "^\s*include\s+themes/$NAME/theme.conf" "$REFIND/refind.conf"; then
+        echo "refind.conf already includes $NAME"
+    elif grep -qE "^\s*#\s*include\s+themes/$NAME/theme.conf" "$REFIND/refind.conf"; then
+        sed -i -E "s|^\s*#\s*(include\s+themes/$NAME/theme.conf)|\1|" "$REFIND/refind.conf"
+        echo "re-enabled the $NAME include in refind.conf"
+    else
+        printf '\ninclude themes/%s/theme.conf\n' "$NAME" >> "$REFIND/refind.conf"
+        echo "added 'include themes/$NAME/theme.conf' to refind.conf"
+    fi
+
+    if [[ -n "$UKI" ]]; then
+        ESP="$(dirname "$(dirname "$REFIND")")"
+        shopt -s nullglob
+        for efi in "$ESP"/EFI/Linux/*.efi; do
+            png="${efi%.efi}.png"
+            if [[ -f "$png" && ! -f "$png.bak-$NAME" ]]; then cp "$png" "$png.bak-$NAME"; fi
+            cp "$DST/icons/os_$UKI.png" "$png"
+            echo "icon for $(basename "$efi"): os_$UKI"
+        done
+    fi
+    sync
+    echo "installed to $DST"
+}
+
+install_plymouth() {
+    local DST=/usr/share/plymouth/themes/$NAME
+    if [[ ! -d /usr/share/plymouth/themes ]]; then
+        echo "plymouth doesn't seem to be installed (no /usr/share/plymouth/themes)" >&2
+        exit 1
+    fi
+    local old
+    old="$(plymouth-set-default-theme 2>/dev/null || true)"
+    rm -rf "$DST"
+    mkdir -p "$DST"
+    cp "$TMP"/plymouth/* "$DST/"
+    cp "$SRC/LICENSE" "$SRC/src/fonts/OFL-Audiowide.txt" "$DST/"
+    if command -v plymouth-set-default-theme >/dev/null; then
+        plymouth-set-default-theme "$NAME"
+        echo "plymouth theme: $NAME (was: ${old:-none}, back with: sudo plymouth-set-default-theme $old)"
+    else
+        echo "set $DST/$NAME.plymouth as the default theme with your distro's tool" >&2
+    fi
+    echo "installed to $DST"
+    echo "the splash lives in the initramfs: rebuild it so it shows up, on Arch: sudo mkinitcpio -P"
+}
+
+case "$PART" in
+    refind)   install_refind ;;
+    plymouth) install_plymouth ;;
+    all)      install_refind; install_plymouth ;;
+esac
