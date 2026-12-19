@@ -2,4 +2,3 @@ wallpaper.*
 build/
 __pycache__/
 *.qcow2
-PREVIEW.png

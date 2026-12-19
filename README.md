@@ -1,15 +1,34 @@
 # neon-sunset
 
-A retro neon theme for rEFInd. Striped sunset suns as OS icons, a glowing
-pink frame as the selector, neon key hints and your hostname, all drawn on top
-of a wallpaper you pick.
+A retro neon theme for rEFInd, made for the GTA VI sunset wallpaper.
+Striped sunset suns as OS icons, a glowing pink frame as the selector,
+neon key hints and your hostname on top.
 
-The wallpaper is **not** in this repo. Bring your own: put it next to this
-README as `wallpaper.jpg` (or `.png`), or pass `--wallpaper`. Warm sunset
-pictures in pink and violet fit best.
+![neon-sunset](docs/preview.jpg)
 
-Preview: `test/qemu-shot.sh build/logo shot.png` after `python src/gen.py`. There is no
-screenshot in the repo since it would contain the wallpaper.
+<p align="center"><img src="docs/preview.gif" width="720" alt="moving through the menu"></p>
+
+## What's in it
+
+- OS icons as striped retro suns with the logo cut out
+- glowing pink frame as the selector, with a bit of tinted glass behind the icon
+- neon tool icons (shut down, reboot, firmware, about...)
+- your hostname top left, key hints bottom left
+- [Audiowide](https://fonts.google.com/specimen/Audiowide) as the menu font
+- drawn fresh for your screen size, works from 1024x768 up to 4K
+
+![icons](docs/icons.png)
+
+## Wallpaper
+
+The wallpaper is **not** in this repo, it belongs to Rockstar. Grab the GTA VI
+key art (the one with the car and the palms, it's on most wallpaper sites in 4K)
+and put it next to this README as `wallpaper.jpg`. Any other sunset picture
+works too, pink and violet ones fit best.
+
+`--hide-logo` zooms in 10% so the corner with the logo falls off:
+
+![without the logo](docs/preview-nologo.jpg)
 
 ## Install
 
@@ -17,13 +36,13 @@ Needs python3 with pillow.
 
 ```sh
 sudo ./install.sh                       # draws it for your screen + hostname
-sudo ./install.sh --hide-logo           # zooms in 10%, the bottom right corner falls off
+sudo ./install.sh --hide-logo           # without the logo in the corner
 sudo ./install.sh --uki-icon arch       # sun icon next to your UKIs in EFI/Linux
 sudo ./install.sh --wallpaper ~/Pictures/sunset.jpg --size 1920x1080
 ```
 
-The installer makes a backup of `refind.conf` (`refind.conf.bak-neon-sunset`)
-and comments out other theme includes, since only one theme can be active.
+The installer backs up `refind.conf` to `refind.conf.bak-neon-sunset` and
+comments out other theme includes, since only one theme can be active.
 
 `--uki-icon` is there because rEFInd gives anything in `EFI/Linux` a Tux,
 it goes by the folder name. An icon right next to the loader wins over that.
@@ -37,8 +56,10 @@ python src/gen.py 1920 1080 --hide-logo # into build/nologo
 test/qemu-shot.sh build/logo shot.png   # boots it in QEMU/OVMF and takes a screenshot
 ```
 
-The test needs qemu, edk2-ovmf, refind, socat and imagemagick.
-`FORCE_RES="1920 1080"` pins the mode, OVMF picks odd ones on its own.
+The test needs qemu, edk2-ovmf, refind and socat. Useful env vars:
+`FORCE_RES="1920 1080"` pins the mode (OVMF picks odd ones on its own),
+`MANUAL=1` uses named Arch and Windows entries, `VOL_LABEL=ESP` sets the
+volume name shown in the label.
 
 ## Notes
 
@@ -52,4 +73,4 @@ move with them.
 
 - [Audiowide](https://fonts.google.com/specimen/Audiowide) by Astigmatic, OFL-1.1
 - OS and tool glyphs from JetBrains Mono Nerd Font, OFL-1.1
-- Code under MIT
+- Code under MIT. Not affiliated with Rockstar Games.
