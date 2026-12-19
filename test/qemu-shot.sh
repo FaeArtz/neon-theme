@@ -37,7 +37,7 @@ qemu-system-x86_64 -enable-kvm -m 512 -display none \
   -drive if=pflash,format=raw,readonly=on,file=/usr/share/edk2/x64/OVMF_CODE.4m.fd \
   -drive if=pflash,format=raw,file="$T/vars.fd" \
   -drive if=ide,driver=vvfat,dir="$ESP",rw=on,label="${VOL_LABEL:-QEMU VVFAT}" \
-  -vga none -device VGA,edid=on,xres="${SIZE%x*}",yres="${SIZE#*x}" \
+  -vga none -device VGA,vgamem_mb=64,edid=on,xres="${SIZE%x*}",yres="${SIZE#*x}" \
   -monitor unix:"$T/mon",server,nowait &
 QPID=$!
 sleep 9

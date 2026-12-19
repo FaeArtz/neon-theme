@@ -30,13 +30,34 @@ while [[ $# -gt 0 ]]; do
 done
 
 if [[ -z "$SIZE" ]]; then
+    # the native mode of every connected screen. rEFInd runs with "resolution
+    # max", which on most firmware ends up as the biggest one, so take that.
+    SCREENS=()
     for c in /sys/class/drm/card*-*; do
         if [[ "$(cat "$c/status" 2>/dev/null)" == connected ]]; then
-            SIZE="$(head -1 "$c/modes" 2>/dev/null)"; [[ -n "$SIZE" ]] && break
+            m="$(head -1 "$c/modes" 2>/dev/null)"
+            [[ "$m" =~ ^[0-9]+x[0-9]+$ ]] && SCREENS+=("$m ${c##*/}")
         fi
     done
+    best=0
+    for s in "${SCREENS[@]}"; do
+        m="${s%% *}"; a=$(( ${m%x*} * ${m#*x} ))
+        if (( a > best )); then best=$a; SIZE="$m"; fi
+    done
+    if (( ${#SCREENS[@]} > 1 )); then
+        echo "found ${#SCREENS[@]} screens: $(printf '%s, ' "${SCREENS[@]}" | sed 's/, $//')"
+        echo "drawing for the biggest one, $SIZE. If rEFInd shows up on another one,"
+        echo "run this again with --size WxH for that screen."
+    fi
 fi
-SIZE="${SIZE:-2560x1440}"
+if [[ -z "$SIZE" ]]; then
+    SIZE=2560x1440
+    echo "could not find the screen size, drawing for $SIZE (pass --size WxH to change)"
+fi
+if [[ ! "$SIZE" =~ ^[0-9]+x[0-9]+$ ]]; then
+    echo "--size needs WIDTHxHEIGHT, like 1920x1080" >&2
+    exit 1
+fi
 HOST="$(cat /etc/hostname 2>/dev/null || hostname)"
 
 TMP="$(mktemp -d)"

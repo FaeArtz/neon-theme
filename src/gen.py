@@ -30,8 +30,31 @@ NAME = "neon-theme"
 DESIGN_W, DESIGN_H = 2560, 1440
 W, H, SCALE = DESIGN_W, DESIGN_H, 1.0
 OUT = ""
-# where rEFInd puts the entry name, measured in QEMU: px below the screen middle at 2560x1440
-LABEL_DY = 285
+# Where rEFInd puts the entry name, as px below the screen middle. rEFInd
+# stacks big icon row, small icon row and the label from the middle down, so
+# the spot follows the icon and font sizes. The numbers are fitted to QEMU
+# screenshots from 1024x768 up to 4K (test/res-matrix.sh), off by a few px at most.
+LABEL_FIT = (0.599, 1.153, 0.596, 31.94)   # * big, * small, * font height, + const
+# rEFInd never draws small icons under 32 px, and below ~16 px the font is
+# hard to read, so on small screens the sizes stop shrinking here
+MIN_BIG, MIN_SMALL, MIN_FONT = 112, 40, 16
+
+
+def sizes():
+    big = max(S(224), MIN_BIG)
+    small = max(S(72), MIN_SMALL)
+    font = max(S(28), MIN_FONT)
+    return big, small, font
+
+
+def font_height(size):
+    asc, desc = audiowide(size).getmetrics()
+    return asc + desc + 2 * max(1, round(size / 7))
+
+
+def label_dy(big, small, font):
+    a, b, c, d = LABEL_FIT
+    return int(a * big + b * small + c * font_height(font) + d)
 
 # colours, picked from the sunset
 PINK = (255, 92, 176)
@@ -173,7 +196,7 @@ def sun_mark(size):
     return out
 
 
-def make_background(wallpaper, hostname, hide_logo):
+def make_background(wallpaper, hostname, hide_logo, label_y):
     img = load_wallpaper(wallpaper, hide_logo)
 
     # soft dusk at the top and bottom so the neon text reads on any part of the picture
@@ -191,13 +214,13 @@ def make_background(wallpaper, hostname, hide_logo):
     # font when the spot behind the text is dark and leaves it as is when it is
     # bright; over the bright car hood that flipped our colours. The haze keeps
     # that spot dark everywhere, so the font always comes out the same way.
-    hz_w, hz_h = int(W * 0.66), S(150)
+    hz_w, hz_h = int(W * 0.66), max(S(150), 110)
     hz = Image.new("L", (hz_w, hz_h), 0)
     ImageDraw.Draw(hz).ellipse([hz_w * 0.04, hz_h * 0.22, hz_w * 0.96, hz_h * 0.78], fill=185)
     hz = hz.filter(ImageFilter.GaussianBlur(S(26)))
     haze = Image.new("RGBA", (hz_w, hz_h), NIGHT + (0,))
     haze.putalpha(hz)
-    img.alpha_composite(haze, ((W - hz_w) // 2, H // 2 + S(LABEL_DY) - hz_h // 2))
+    img.alpha_composite(haze, ((W - hz_w) // 2, H // 2 + label_y - hz_h // 2))
 
     # faint scanlines, the CRT bit of the retro look
     lines = Image.new("L", (1, 4), 0)
@@ -398,8 +421,12 @@ def make_icons(big, small, style="ronbm"):
 
 # ------------------------------------------------------------------ font
 def make_font(size):
-    """rEFInd bitmap font, 96 equal cells. Pale pink letters with a dark edge
-    so they read on the bright sky as well as on the car.
+    """rEFInd bitmap font, 96 equal cells. White letters with a near black
+    edge so they read on the bright sky as well as on the car. Both are
+    neutral grey on purpose: if rEFInd ever inverts the font anyway (screen
+    mode differs from the size the theme was drawn for, so the haze is not
+    where the label lands) it becomes black on a white edge, which still
+    reads, instead of turning green.
 
     rEFInd inverts the font on dark backgrounds (decided by the top left
     background pixel, which make_background pins to dark), so the colours
@@ -408,13 +435,13 @@ def make_font(size):
     chars = [chr(c) for c in range(32, 127)] + ["?"]
     cell = int(f.getlength("n") * 1.04)
     asc, desc = f.getmetrics()
-    pad = S(4)
+    pad = max(1, round(size / 7))  # same as font_height()
     h = asc + desc + 2 * pad
     img = Image.new("RGBA", (cell * 96, h), (0, 0, 0, 0))
     for i, ch in enumerate(chars):
         g = Image.new("RGBA", (int(f.getlength(ch)) + 2 * pad, h), (0, 0, 0, 0))
-        ImageDraw.Draw(g).text((pad, pad), ch, font=f, fill=CORE, stroke_width=max(1, S(2.5)),
-                               stroke_fill=NIGHT)
+        ImageDraw.Draw(g).text((pad, pad), ch, font=f, fill=(255, 255, 255), stroke_width=max(1, S(2.5)),
+                               stroke_fill=(14, 14, 14))
         if g.width > cell:
             g = g.resize((cell, h), Image.LANCZOS)
         img.alpha_composite(g, (i * cell + (cell - g.width) // 2, 0))
@@ -718,13 +745,13 @@ def main():
     print(f"{NAME} @ {W}x{H}, host {args.hostname}, wallpaper {os.path.basename(wp)}"
           f"{', logo hidden' if args.hide_logo else ''}")
 
-    make_background(wp, args.hostname, args.hide_logo)
-    big, small = S(224), S(72)
-    make_selection(S(288), S(52), "selection_big.png", S(5))
-    make_selection(S(108), S(26), "selection_small.png", S(3))
+    big, small, font = sizes()
+    make_background(wp, args.hostname, args.hide_logo, label_dy(big, small, font))
+    make_selection(round(big * 288 / 224), round(big * 52 / 224), "selection_big.png", max(2, round(big * 5 / 224)))
+    make_selection(round(small * 1.5), round(small * 26 / 72), "selection_small.png", max(2, round(small * 3 / 72)))
     print("selection_*.png ok")
     make_icons(big, small, args.icons)
-    write_theme_conf(big, small, make_font(S(28)))
+    write_theme_conf(big, small, make_font(font))
     if not args.no_plymouth:
         make_plymouth(wp, args.hostname, args.hide_logo, args.plymouth or OUT.rstrip("/") + "-plymouth")
 

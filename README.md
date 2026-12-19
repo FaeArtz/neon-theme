@@ -21,7 +21,7 @@ selector, neon key hints and your hostname on top.
 - OS and tool icons from [RONBM](https://github.com/gutlessCGH/RONBM) by gutlessCGH, MIT
   (`src/ronbm/LICENSE-RONBM`), recoloured and restyled by `src/restyle.py`
 - [Audiowide](https://fonts.google.com/specimen/Audiowide) as the menu font
-- drawn fresh for your screen size, works from 1024x768 up to 4K
+- drawn fresh for your screen size, tested from 1024x768 up to 4K and ultrawide
 
 ![icons](docs/icons.png)
 
@@ -77,13 +77,28 @@ The test needs qemu, edk2-ovmf, refind and socat. Useful env vars:
 `MANUAL=1` uses named Arch and Windows entries, `VOL_LABEL=ESP` sets the
 volume name shown in the label.
 
+## Tested
+
+`test/res-matrix.sh` boots the theme in QEMU at 1024x768, 1280x720, 1280x800,
+1360x768, 1440x900, 1600x900, 1680x1050, 1920x1080, 1920x1200, 2560x1080,
+2560x1440, 2560x1600, 3440x1440 and 3840x2160 and checks that the label lands
+in the haze and comes out light. On small screens the icons and the font stop
+shrinking at a size that still reads.
+
+If the firmware picks another mode than the one the theme was drawn for, rEFInd
+stretches the background and the icons keep their size. It still works, the
+label may just come out black on white. With more than one screen the
+installer draws for the biggest, if rEFInd shows up on another one pass
+`--size` for that one.
+
 ## Notes
 
 rEFInd inverts the font when the spot behind the label is dark and leaves it
 when it is bright. On a busy picture that flips the colours between entries.
 The background gets a soft dark haze right where the label goes, so it always
-lands on dark. If you change icon sizes, `LABEL_DY` in `src/gen.py` has to
-move with them.
+lands on dark. Where that is gets worked out from the icon and font sizes
+(`LABEL_FIT` in `src/gen.py`, fitted to the QEMU runs above). If you change
+how rEFInd lays out the menu, run `test/res-matrix.sh` again and refit.
 
 ## Credits
 
