@@ -116,6 +116,16 @@ install_refind() {
             echo "icon for $(basename "$efi"): os_$UKI"
         done
     fi
+    # menuentry stanzas with a fixed icon from another theme keep showing that
+    # one. Only point it out, refind.conf is yours.
+    local fixed
+    fixed="$(grep -nE "^\s*icon\s+\S*/themes/[^/]+/icons/os_[^/]+\.png" "$REFIND/refind.conf" \
+             | grep -v "/themes/$NAME/" || true)"
+    if [[ -n "$fixed" ]]; then
+        echo "note: these menuentry icons still point to another theme:"
+        echo "$fixed" | sed 's/^/  line /'
+        echo "  change 'themes/<old>/icons/' to 'themes/$NAME/icons/' there to get the neon ones"
+    fi
     sync
     echo "installed to $DST"
 }
