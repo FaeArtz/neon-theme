@@ -27,10 +27,14 @@ selector, neon key hints and your hostname on top.
 
 ## Wallpaper
 
-The wallpaper is **not** in this repo, it belongs to Rockstar. Grab the GTA VI
-key art (the one with the car and the palms, it's on most wallpaper sites in 4K)
-and put it next to this README as `wallpaper.jpg`. Any other sunset picture
-works too, pink and violet ones fit best.
+The wallpaper is **not** in this repo, it belongs to Rockstar. To get the same
+look as in the screenshots, download the GTA VI key art in 4K here:
+
+https://4kwallpapers.com/games/grand-theft-auto-vi-27379.html
+
+and save it next to this README as `wallpaper.jpg`. Other sizes of the same
+picture work too, the theme crops it to your screen. Any other sunset picture
+works as well, pink and violet ones fit best.
 
 `--hide-logo` zooms in 10% so the corner with the logo falls off:
 
