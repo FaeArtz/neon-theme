@@ -28,11 +28,14 @@ selector, neon key hints and your hostname on top.
 ## Wallpaper
 
 The wallpaper is **not** in this repo, it belongs to Rockstar. To get the same
-look as in the screenshots, download the GTA VI key art in 4K here:
+look as in the screenshots, download the GTA VI key art with Jason and Lucia
+leaning on the car at sunset, palms on the left. Rockstar has it for free on
+the official site, the same picture is also on 4kwallpapers in 4K:
 
-https://4kwallpapers.com/games/grand-theft-auto-vi-27379.html
+- https://www.rockstargames.com/VI/downloads/artwork-wallpapers
+- https://4kwallpapers.com/games/grand-theft-auto-vi-27379.html
 
-and save it next to this README as `wallpaper.jpg`. Other sizes of the same
+Save it next to this README as `wallpaper.jpg`. Other sizes of the same
 picture work too, the theme crops it to your screen. Any other sunset picture
 works as well, pink and violet ones fit best.
 
