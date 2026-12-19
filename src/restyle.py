@@ -105,17 +105,21 @@ def outline(src, size):
         return canvas
     # work at 4x so the line comes out smooth
     big = alpha.resize((size * 4, size * 4), Image.LANCZOS).point(lambda v: 255 if v > 110 else 0)
-    w = max(3, (size * 4 // 34) | 1)
+    w = max(5, (size * 4 // 16) | 1)
     edge = ImageChops.subtract(big, big.filter(ImageFilter.MinFilter(w)))
     edge = edge.filter(ImageFilter.GaussianBlur(1.2)).resize((size, size), Image.LANCZOS)
     edge = edge.point(lambda v: min(255, int(v * 1.6)))
 
     out = Image.new("RGBA", (size, size), (0, 0, 0, 0))
+    # dark shadow behind the line so it holds up on bright parts of the picture
+    shadow = Image.new("RGBA", (size, size), CONTOUR + (0,))
+    shadow.putalpha(grow(ImageChops.lighter(edge, alpha), max(2, size // 24)).point(lambda v: int(v * 0.75)))
+    out.alpha_composite(shadow)
     glow = Image.new("RGBA", (size, size), (255, 92, 176, 0))
-    glow.putalpha(edge.filter(ImageFilter.GaussianBlur(size / 22)).point(lambda v: min(255, int(v * 1.5))))
+    glow.putalpha(edge.filter(ImageFilter.GaussianBlur(size / 26)).point(lambda v: min(255, int(v * 1.4))))
     out.alpha_composite(glow)
     haze = gradient((size, size), FILL, box[1], box[3]).convert("RGBA")
-    haze.putalpha(alpha.point(lambda v: int(v * 0.16)))
+    haze.putalpha(alpha.point(lambda v: int(v * 0.45)))
     out.alpha_composite(haze)
     line = gradient((size, size), RIM, box[1], box[3]).convert("RGBA")
     line.putalpha(edge)
