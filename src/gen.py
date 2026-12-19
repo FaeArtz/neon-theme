@@ -21,6 +21,7 @@ import sys
 from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageFont
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(ROOT, "src"))
 FONTS = os.path.join(ROOT, "src", "fonts")
 AUDIOWIDE = os.path.join(FONTS, "Audiowide-Regular.ttf")
 GLYPHS = os.path.join(FONTS, "neon-glyphs.ttf")
@@ -30,7 +31,7 @@ DESIGN_W, DESIGN_H = 2560, 1440
 W, H, SCALE = DESIGN_W, DESIGN_H, 1.0
 OUT = ""
 # where rEFInd puts the entry name, measured in QEMU: px below the screen middle at 2560x1440
-LABEL_DY = 312
+LABEL_DY = 285
 
 # colours, picked from the sunset
 PINK = (255, 92, 176)
@@ -330,11 +331,38 @@ def make_small_icon(size, cp):
     return neon(m, PINK, radius=max(2, size // 26))
 
 
-def make_icons(big, small):
+RONBM = os.path.join(ROOT, "src", "ronbm")
+
+
+def make_ronbm_icons(out, big, small):
+    """The RONBM icons restyled into the sunset look, see restyle.py."""
+    import restyle
+    for i, f in enumerate(sorted(os.listdir(RONBM))):
+        if not f.endswith(".png"):
+            continue
+        src = Image.open(os.path.join(RONBM, f))
+        if f.startswith("os_"):
+            img = restyle.restyle(src, big, palms=True, seed=i)
+        elif f.startswith("arrow_"):
+            img = restyle.restyle(src, S(64), palms=False)
+        else:
+            img = restyle.restyle(src, small, palms=False)
+        img.save(os.path.join(out, f))
+
+
+def make_icons(big, small, style="ronbm"):
     out = os.path.join(OUT, "icons")
     os.makedirs(out, exist_ok=True)
     for old in os.listdir(out):
         os.remove(os.path.join(out, old))
+    if style == "ronbm":
+        make_ronbm_icons(out, big, small)
+        dot = Image.new("L", (S(36), S(36)), 0)
+        ImageDraw.Draw(dot).ellipse([S(12), S(12), S(24), S(24)], fill=255)
+        neon(dot, PINK).save(os.path.join(out, "mouse.png"))
+        Image.new("RGBA", (16, 16), (0, 0, 0, 0)).save(os.path.join(out, "transparent.png"))
+        print(f"icons ok, RONBM restyled ({len(os.listdir(out))} files)")
+        return
     for name, cp in OS_GLYPHS.items():
         make_os_icon(big, cp).save(os.path.join(out, f"os_{name}.png"))
     make_os_icon(big, None).save(os.path.join(out, "os_unknown.png"))
@@ -431,6 +459,8 @@ def main():
     ap.add_argument("width", nargs="?", type=int, default=DESIGN_W)
     ap.add_argument("height", nargs="?", type=int, default=None, help="default: 16:9 from the width")
     ap.add_argument("--wallpaper", default=None)
+    ap.add_argument("--icons", choices=("ronbm", "sun"), default="ronbm",
+                    help="ronbm: the RONBM icons in sunset colours (default), sun: striped suns")
     ap.add_argument("--hide-logo", action="store_true", help="zoom in 10%% so the bottom right corner falls off")
     ap.add_argument("--hostname", default=socket.gethostname())
     ap.add_argument("--out", default=None, help="default: build/<logo|nologo>")
@@ -446,11 +476,11 @@ def main():
           f"{', logo hidden' if args.hide_logo else ''}")
 
     make_background(wp, args.hostname, args.hide_logo)
-    big, small = S(224), S(96)
+    big, small = S(224), S(72)
     make_selection(S(288), S(52), "selection_big.png", S(5))
-    make_selection(S(136), S(32), "selection_small.png", S(3))
+    make_selection(S(108), S(26), "selection_small.png", S(3))
     print("selection_*.png ok")
-    make_icons(big, small)
+    make_icons(big, small, args.icons)
     write_theme_conf(big, small, make_font(S(28)))
 
 

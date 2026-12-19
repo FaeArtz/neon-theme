@@ -1,8 +1,8 @@
 # neon-sunset
 
 A retro neon theme for rEFInd, made for the GTA VI sunset wallpaper.
-Striped sunset suns as OS icons, a glowing pink frame as the selector,
-neon key hints and your hostname on top.
+OS icons in sunset colours with palms inside, a glowing pink frame as the
+selector, neon key hints and your hostname on top.
 
 ![neon-sunset](docs/preview.jpg)
 
@@ -10,10 +10,14 @@ neon key hints and your hostname on top.
 
 ## What's in it
 
-- OS icons as striped retro suns with the logo cut out
+- 60+ distro icons from [RONBM](https://github.com/gutlessCGH/RONBM), restyled: a fill from
+  blue violet through magenta to orange, palm silhouettes inside, dark contour, pink rim
+- `--icons sun` for the older look, striped retro suns with the logo cut out
 - glowing pink frame as the selector, with a bit of tinted glass behind the icon
 - neon tool icons (shut down, reboot, firmware, about...)
 - your hostname top left, key hints bottom left
+- OS and tool icons from [RONBM](https://github.com/gutlessCGH/RONBM) by gutlessCGH, MIT
+  (`src/ronbm/LICENSE-RONBM`), recoloured and restyled by `src/restyle.py`
 - [Audiowide](https://fonts.google.com/specimen/Audiowide) as the menu font
 - drawn fresh for your screen size, works from 1024x768 up to 4K
 
@@ -72,5 +76,5 @@ move with them.
 ## Credits
 
 - [Audiowide](https://fonts.google.com/specimen/Audiowide) by Astigmatic, OFL-1.1
-- OS and tool glyphs from JetBrains Mono Nerd Font, OFL-1.1
+- glyphs for `--icons sun` from JetBrains Mono Nerd Font, OFL-1.1
 - Code under MIT. Not affiliated with Rockstar Games.

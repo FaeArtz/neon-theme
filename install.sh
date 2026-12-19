@@ -66,7 +66,7 @@ DST="$REFIND/themes/$NAME"
 rm -rf "$DST"
 mkdir -p "$DST"
 cp -r "$TMP/." "$DST/"
-cp "$SRC/LICENSE" "$SRC/src/fonts/OFL-Audiowide.txt" "$SRC/src/fonts/OFL-neon-glyphs.txt" "$DST/"
+cp "$SRC/LICENSE" "$SRC/src/ronbm/LICENSE-RONBM" "$SRC/src/fonts/OFL-Audiowide.txt" "$SRC/src/fonts/OFL-neon-glyphs.txt" "$DST/"
 
 # only one theme can be active, comment out the other theme includes
 sed -i -E "/themes\/$NAME\//! s|^(\s*include\s+themes/)|# \1|" "$REFIND/refind.conf"

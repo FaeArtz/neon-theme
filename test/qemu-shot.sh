@@ -19,7 +19,7 @@ menuentry \"Arch Linux\" {
 }
 menuentry \"Windows 11\" {
     loader /EFI/Microsoft/Boot/bootmgfw.efi
-    icon /EFI/BOOT/themes/neon-sunset/icons/os_win.png
+    icon /EFI/BOOT/themes/neon-sunset/icons/os_win11.png
 }"
 else
 SCAN="scanfor internal,external"
