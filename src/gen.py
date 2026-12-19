@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""neon-sunset: a retro neon rEFInd theme on top of a wallpaper of your choice.
+"""neon-theme: a retro neon rEFInd theme on top of a wallpaper of your choice.
 
 The wallpaper is not part of the repo. Put it next to this folder as
 wallpaper.jpg (or .png), or pass --wallpaper. Everything else is drawn here:
@@ -25,7 +25,7 @@ sys.path.insert(0, os.path.join(ROOT, "src"))
 FONTS = os.path.join(ROOT, "src", "fonts")
 AUDIOWIDE = os.path.join(FONTS, "Audiowide-Regular.ttf")
 GLYPHS = os.path.join(FONTS, "neon-glyphs.ttf")
-NAME = "neon-sunset"
+NAME = "neon-theme"
 
 DESIGN_W, DESIGN_H = 2560, 1440
 W, H, SCALE = DESIGN_W, DESIGN_H, 1.0
@@ -455,7 +455,7 @@ def find_wallpaper(arg):
 
 def main():
     global W, H, SCALE, OUT
-    ap = argparse.ArgumentParser(description="Generate the neon-sunset rEFInd theme.")
+    ap = argparse.ArgumentParser(description="Generate the neon-theme rEFInd theme.")
     ap.add_argument("width", nargs="?", type=int, default=DESIGN_W)
     ap.add_argument("height", nargs="?", type=int, default=None, help="default: 16:9 from the width")
     ap.add_argument("--wallpaper", default=None)

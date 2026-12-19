@@ -1,10 +1,10 @@
-# neon-sunset
+# neon-theme
 
 A retro neon theme for rEFInd, made for the GTA VI sunset wallpaper.
 OS icons in sunset colours with palms inside, a glowing pink frame as the
 selector, neon key hints and your hostname on top.
 
-![neon-sunset](docs/preview.jpg)
+![neon-theme](docs/preview.jpg)
 
 <p align="center"><img src="docs/preview.gif" width="720" alt="moving through the menu"></p>
 
@@ -45,12 +45,12 @@ sudo ./install.sh --uki-icon arch       # sun icon next to your UKIs in EFI/Linu
 sudo ./install.sh --wallpaper ~/Pictures/sunset.jpg --size 1920x1080
 ```
 
-The installer backs up `refind.conf` to `refind.conf.bak-neon-sunset` and
+The installer backs up `refind.conf` to `refind.conf.bak-neon-theme` and
 comments out other theme includes, since only one theme can be active.
 
 `--uki-icon` is there because rEFInd gives anything in `EFI/Linux` a Tux,
 it goes by the folder name. An icon right next to the loader wins over that.
-If one is already there it gets kept as `<name>.png.bak-neon-sunset`.
+If one is already there it gets kept as `<name>.png.bak-neon-theme`.
 
 ## Make it yourself
 

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Installs neon-sunset into rEFInd.
+# Installs neon-theme into rEFInd.
 #   sudo ./install.sh [--wallpaper FILE] [--size WxH] [--hide-logo] [--uki-icon OS] [refind-dir]
 #
 # The theme gets drawn fresh for your screen and hostname, so this needs
@@ -7,10 +7,10 @@
 #   --hide-logo     zoom in 10% so the bottom right corner of the picture falls off
 #   --uki-icon OS   put the OS sun icon (e.g. arch) next to every UKI in EFI/Linux.
 #                   rEFInd shows a Tux there otherwise, because of the folder name.
-#                   An icon that is already there is kept as <name>.png.bak-neon-sunset
+#                   An icon that is already there is kept as <name>.png.bak-neon-theme
 set -euo pipefail
 SRC="$(cd "$(dirname "$0")" && pwd)"
-NAME=neon-sunset
+NAME=neon-theme
 
 SIZE=""; REFIND=""; WALL=""; HIDE=(); UKI=""
 while [[ $# -gt 0 ]]; do
